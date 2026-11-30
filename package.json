@@ -1,0 +1,19 @@
+{
+  "name": "masutamat-projects",
+  "version": "1.0.0",
+  "description": "Creative portfolio of masutamat (Matthew Job Estacio) - Filmmaking, video editing, photography, and motion graphics",
+  "scripts": {
+    "dev": "echo 'Open index.html in your browser to view the site'",
+    "build": "echo 'No build step required for vanilla HTML project'"
+  },
+  "keywords": [
+    "portfolio",
+    "filmmaking",
+    "photography",
+    "video-editing"
+  ],
+  "author": "masutamat (Matthew Job Estacio)",
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {}
+}
