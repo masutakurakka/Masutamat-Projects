@@ -301,10 +301,13 @@
 
         /* Cinematic stills masonry */
         .stills-gallery {
-            columns: 3 260px; column-gap: 1.25rem;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1.25rem;
         }
+        #stills-content .section-panel-content { width: 72%; }
         .still-card {
-            position: relative; display: block; width: 100%; padding: 0; margin: 0 0 1.25rem;
+            position: relative; display: block; width: 100%; padding: 0; margin: 0;
             aspect-ratio: 16 / 9; overflow: hidden; break-inside: avoid; border: 0; border-radius: 14px;
             background: #151515; color: var(--text-light); cursor: pointer;
             box-shadow: 0 12px 32px rgba(0,0,0,0.32);
@@ -337,7 +340,7 @@
             border-top: 1px solid rgba(255,255,255,0.08);
         }
         @media (prefers-reduced-motion: reduce) {
-            .section-toggle, .section-toggle-icon, .section-panel, .section-panel-content, .still-card img, .still-caption {
+            .section-toggle, .section-toggle-icon, .section-panel, .section-panel-content, .still-card img, .still-caption, .scroll-reveal {
                 transition-duration: 0.01ms;
             }
             .section, .section-toggle[aria-expanded="true"]::before, .section-toggle[aria-expanded="true"]::after,
@@ -489,8 +492,13 @@
         .contact-icon { width: 24px; height: 24px; }
 
         /* === UTILITIES & SCROLL ANIMATIONS === */
-        .reveal { opacity: 0; transform: translateY(40px); transition: 0.8s ease-out; }
-        .reveal.active { opacity: 1; transform: translateY(0); }
+        .scroll-reveal {
+            opacity: 0;
+            transform: translateY(var(--scroll-reveal-offset, 40px));
+            transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .scroll-reveal.is-visible { opacity: 1; transform: translateY(0); }
+        .video-card.scroll-reveal.is-visible:hover { transform: translateY(-10px); }
         
         .title-reveal { 
             opacity: 0; transform: translateY(60px); letter-spacing: -4px;
@@ -520,14 +528,16 @@
             .section-toggle-art { font-size: 1.45rem; }
             .section-toggle-icon { flex-basis: 2.25rem; width: 2.25rem; height: 2.25rem; }
             .section-panel-content { width: 100%; padding-top: 1.5rem; }
-            .stills-gallery { columns: 2 145px; column-gap: 0.75rem; }
-            .still-card { margin-bottom: 0.75rem; border-radius: 10px; }
+            .stills-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+            #stills-content .section-panel-content { width: 100%; }
+            .still-card { border-radius: 10px; }
             .still-detail-layout { grid-template-columns: 1fr; }
             .still-detail-image { max-height: 72.8vh; }
             .still-detail-info { padding: 0.75rem; }
         }
         @media (prefers-reduced-motion: reduce) {
             html { scroll-behavior: auto; }
+            .scroll-reveal { opacity: 1; transform: none; transition: none; }
         }
     </style>
 </head>
@@ -1134,14 +1144,42 @@
             link.addEventListener('click', () => { navLinks.classList.remove('active'); });
         });
 
-        // 2. Standard Scroll Animations
-        const reveals = document.querySelectorAll('.reveal');
-        const revealOnScroll = new IntersectionObserver(function(entries, observer) {
+        // 2. Reversible scroll reveals throughout the page
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const revealTargets = document.querySelectorAll(
+            '.hero-content, .section-title, .featured-film, .video-card, .about-wrapper, .mission-vision, .site-footer, .reveal'
+        );
+        let revealScrollDirection = 'down';
+        let previousRevealScrollY = window.scrollY;
+        window.addEventListener('scroll', () => {
+            const currentScrollY = window.scrollY;
+            if (Math.abs(currentScrollY - previousRevealScrollY) > 2) {
+                revealScrollDirection = currentScrollY > previousRevealScrollY ? 'down' : 'up';
+                previousRevealScrollY = currentScrollY;
+            }
+        }, { passive: true });
+
+        const revealOnScroll = reduceMotion ? null : new IntersectionObserver(entries => {
             entries.forEach(entry => {
-                if(entry.isIntersecting) { entry.target.classList.add('active'); observer.unobserve(entry.target); }
+                const target = entry.target;
+                if (entry.isIntersecting) {
+                    target.style.setProperty('--scroll-reveal-offset', revealScrollDirection === 'down' ? '40px' : '-40px');
+                    target.classList.add('is-visible');
+                } else {
+                    target.style.setProperty('--scroll-reveal-offset', revealScrollDirection === 'down' ? '-40px' : '40px');
+                    target.classList.remove('is-visible');
+                }
             });
-        }, { threshold: 0.1, rootMargin: "0px 0px -50px 0px" });
-        reveals.forEach(reveal => revealOnScroll.observe(reveal));
+        }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+
+        function observeScrollReveal(target) {
+            if (reduceMotion || target.classList.contains('scroll-reveal')) return;
+            target.classList.add('scroll-reveal');
+            target.style.setProperty('--scroll-reveal-offset', '40px');
+            revealOnScroll.observe(target);
+        }
+
+        revealTargets.forEach(observeScrollReveal);
 
         // 3. Portfolio section accordions
         function closeSection(button) {
@@ -1181,104 +1219,87 @@
         const stillImageGroups = [
             {
                 film: 'C5095',
-                ids: ['1-mk4sXuecbib_O2NEj8JCcAApkplt70N']
+                ids: ['1SnRKimzWxZ5xZ27NaA0wPZdz4J-ffggj']
             },
             {
-                film: 'Portfolio',
+                film: 'Stills',
                 ids: [
-                    '19vt2jhmFYoU9zODvvzav5ikJfCGQ3N50',
-                    '150vURrUa9osZblSCFmoo__1emszBuG25',
-                    '1EzBxsC_AnZkPMfg5yXikenecbKBk6r9m',
-                    '1pNUcjRbWhfFeVl6wVyChAqrsZfILcewc',
-                    '17iI9sZvyElrgLJlx4SYhL_Bb6VSXnCYN',
-                    '1cfW7lFgPwrgWXeGMGA35lfC1gExxRtZA',
-                    '1OO_7o3_iZQgJMRNOqJVTOYV23MTTcEtD'
+                    '1vwB78IgDwsycTvh-d2-vdr2_cLFVDmTZ',
+                    '1EYHEx8k_o2RY8TYBZwpfj4DkQ3Xfmp5y',
+                    '1Sq9P-M_WjJslq0D9fjkscFUlhIy83pbJ',
+                    '1Dpp4q2H2jcXID9t5qzt6V7eKbvdzd3qY',
+                    '1W7VvVqcyYaeHhie-kombon5W5qIDaKQn',
+                    '1sJUVaoOfvdqsyPv5efT3BRgCbQzQybrd',
+                    '1Hy0aB2_pHp1Hw_AQOyPDJxxPB2IB3AqQ',
+                    '1_O8wKHO1aVYyh6U1EP7pvXOqWIzUo1T_'
                 ]
             },
             {
                 film: 'Aninag',
                 ids: [
-                    '1t9pEMjLJdJyvHi75N56h2e8sjwUzgW4w',
-                    '13RNA_jPYXWgWtMMIjiFWk7tx_jX3I5VK',
-                    '1a164DSIV4r8KzHhxdKGHzLF4qbkBINGk',
-                    '1vHeHghl8FAhmguX6fQkurSl5DqtXwPI-',
-                    '1TjRS3CXewOMBLfxMPnBVtcz1MTAqoW2v'
+                    '1srm9NO6FzZQWn5AqKfnw7VjOJyEXWYHb',
+                    '1QdniyaHg1KYmOBAt3ZkhAaMTrMX2thP5',
+                    '1GCReWH58FaK2VvZ3ei359AnyF31EVlZ8',
+                    '19bD3URxwt_7m6IIPIUcKbJeiK8281eH8',
+                    '1zGjfOq-OkFANKmIvjhO0uJTv-9yhL-iy'
                 ]
             },
             {
                 film: 'Between the Walls',
                 ids: [
-                    '1tSwjRYh3J2RB2BMBZXe4PiTF4RZUqZOl',
-                    '1kCkmVFn9IKxKRgNFUSU4ARDfFAvVvcZf',
-                    '1d_xrU-jRZ5ECu2x5nTa_92N4-UH3nIcD',
-                    '1wTJI9bD1fo2ndYaqAQwjgcsOzKClBJ-e',
-                    '1_aJAfeAwCvfb0gN3L3K9bbRMxeD2y3Dw',
-                    '1ZNnmfaPhJhCdnCVRdfqnRYCzjz9V3PTA',
-                    '1XS4MB5u45CbBEfCgdGH1eo55CzhDAHk3',
-                    '1BkzQd_mPs-gCkPludCSZ7Pur1j3JpLN5',
-                    '165zzLMJX4em4J6BzW5w4Hpn-X_cjw16V',
-                    '1esfS9V9hIQokqGpYGg7bjZ31a_NkE_ab'
+                    '1biDDCJ1myfH61cAsJd3zYZFJlNo7AWmZ',
+                    '1rKi9OLrxwnK_MLLOAasj6k_VgmDdLgGR',
+                    '1jZgNZMNJ78YFIxFgfoC7ZjN5W2iJgR6J',
+                    '1cdU_ig1LKRzQVHShFNnluQ28c1aza0SU',
+                    '1A9QsSbTC7trtOci5qYqcR3kaqgcbKqRs',
+                    '1ZMO1htvGTkNbuTjJu_GqkN95n72Szssx'
                 ]
             },
             {
                 film: 'Dito at Doon',
                 ids: [
-                    '1tO5LvOR0HtV7oGrKpQpt6L_zNNlM3Sox',
-                    '1AkrnQFmgiowElZiFn-gLGl66J1HQ0i4N',
-                    '10Ao4KDN6MfSuIVSrF-gH9F2X34Ydx758',
-                    '1TeXgblOPhXR-3hQRrFC6AFYoLp5WBCyR',
-                    '1n20MCkZnpWXaR4S5dh4YUghFTm9W7Dtv',
-                    '18kquo9XihuOZMR9YHDFObF0o_uzcEmXR',
-                    '19Ljx6O9g3tiYwkhSEKcd1JiGKDoHpuq3',
-                    '1GlPGNoutDM-KgJ0CukLlt_xig9NRmrGy',
-                    '1K51igBnND-uhOHkKCCezawjsiROohD1L',
-                    '1PQsqJsnws69CdRggzuk6-vvTglAvBVUM',
-                    '1E1CpeVXrhojdI6eG3mVjsnpFPESD2t8W',
-                    '1RRmyIIPvZ7TpaaugrChb8hebBwVNxc0C',
-                    '1SuRj16-mTqZJAFN-06wORhQ2a4pm44no',
-                    '1Mv9DltdZ3yOn6H6ZWMw9ZQBdgQvigsJI',
-                    '1Af-g3ahCfDyh7Xnivlq5IjUV416D5HVC',
-                    '1WijDJ4iXHLNE6xLrc2HTyjRjDcSe9bUg',
-                    '1MdLVJV6iLFfflJSZmuRNRVRZCRHMMb48'
+                    '1FoWR0YAcbpplXmAHHmMNohVQI_YP_Znp',
+                    '1Ux04ytAJjecYDnunlyyZV2KZikOyrr3K',
+                    '1YwJeq00m4HIWsm3JtYgUOqs_U2wnaxu4',
+                    '1MODP-B1EuAgXzQjRLla9Rqg_Fdw9Mzpk',
+                    '1oiYNz4OGRG2bnKdvswl1iysTWL-TSMZS',
+                    '1iKdFdY3QamDG3p3r_b0ByXVg4wgvAySZ',
+                    '1NXK1wbS4QDWy_1NREmVpwp5L_ninwVVp',
+                    '1cSIL7KLVpU8R0PhyA8kjuwU4_A8OWeMa',
+                    '1TLKw1NMsgbRY1X2zRb1qgIUPvfeC0Py4',
+                    '1ut7edJwz_aA48BYCLin6-E7U6acghM2h'
                 ]
             },
             {
                 film: 'Runway 09',
                 ids: [
-                    '1jc6G4wIXoL036Mxc_CForG0AMNNUT0tZ',
-                    '11EeQKtmMRSxInckOqQJgq9vkrlpb0r-Y',
-                    '1yW0vfGq8wriKBtZEL0eklHvTQSd6rKKs',
-                    '1pq_vo_o2TkqGSKB0vkELJ8uQWI2OdKXt',
-                    '1m0elCg-78T1c9mnODULB1A4LmrJbBuEb',
-                    '1ZIS62TOEPG8m-mEiwKovu545Y7pMKFLF',
-                    '12AZ_CKFFJ66qVP608BjR_ly_dBMYni1k',
-                    '11tMiMAyjVnXYk_PpVNdKIuXVb_SH-66q',
-                    '1JBtD6ybboDhk3IzyjieQ5M8cS4VjT6oS',
-                    '15ApCfvwBXjgSjNBdO73sX0HUoJ-LvWYI',
-                    '1DcakrU-7dk5wqXctJxNyJO2qz_Q2IK8j',
-                    '1QYK3gjaVr-WC4tRL8KNh0UxNcb0HWKTY'
+                    '12nI5Gk9NJsRVX2DXRWk6NU5RdjRI0XJT',
+                    '1TfooyMeOmXPrImu5gOFC_7_hx4S5zcBu',
+                    '1oQPeXJLHgp9059ngg7F2Lcoy3Nvss_Rl',
+                    '1cco38UqATdphoEfV3LeppzFM5doV_Qoo',
+                    '1UhfNa6g3WEkmM66A0Y1HrjN5kiIjFrUW',
+                    '17-NBFK_M-NlhpsRe3E-bLA6V4u-J-TMi',
+                    '1J7t4TDmboIAoc4ed71dOTCeO5FueWs1U'
                 ]
             },
             {
                 film: "Samuel's Days",
                 ids: [
-                    '17sjnFlK_KTUt2lcHbB2JSEFPNzKZi9xL',
-                    '1vGtPooaLw5FXAsi8-o5HKWt6PAG8fn7g',
-                    '1tRa1f70MVhqRvIKoJY9Bux6JR_bTkqiJ',
-                    '1xBQ6e1e_9R40JWvacQFR0wa3YidjPY-H',
-                    '10R0OCU2rfDYt5Pj2QF1mVKa9ybVSjp_T',
-                    '1ttStcQGpkwiHS8aAJWmWsjNDSiXZ7IAz',
-                    '1Cxmp_gBuEpuChdBOWZ6uLtPmk06h-zSZ',
-                    '1WNEn_m3NBOs65RRFEdUIMz4t1RZE-Yfq',
-                    '1Zmc-q7mIxZ6gBKsiBXyumKMw2BVAWxOs',
-                    '1SEgN2BROMcHeOFKRmUcKOlQLtftAgb9i',
-                    '1irTEY1hXWer7pEBfgBEA6dB3cbYPvM_5',
-                    '1lWAGJ3Nzbam22OdBEQXdt35LqA1PJacG',
-                    '1d2mKdSDfgT7oe_sHO-reS-taRCJxCnS-',
-                    '1pwx_CpnMBeKcQ84NvAtvgLEzdH8861J6',
-                    '1hepBrBfzmHva1j6Yk-RUVAZE1Yzj9Kch',
-                    '1D5MSOyPmrIZh1zdjDuirLOerV-m8xrlx',
-                    '1Ly_YYWXg_suo2iQzlR3uH7G_58q_luWp'
+                    '1FC9pccxFyGShNYuzrJI2MaVd--_yTB-2',
+                    '1t6V8bCPP37R7y6NcGkYR0Fmb_0AT4V6x',
+                    '1RWtKOm6dpn-qhM60vCljeb89B58B6bNO',
+                    '19EIjoSl8bK7_NYT4mPvEyjLGJWtdI31c',
+                    '16M75Xphxx0l0gpsN8-QOgu_uUCcW0YUD',
+                    '1n-skDm8oCMXrcff3zj6xu9B2Md3Bdkq6',
+                    '1S5gFZkt6zBDABwgWN5TG0LH3xRQvHv00',
+                    '1mJ0h9j8TAhHJq-g8jcnSFJrBOCCoZejc',
+                    '1aXA1WBMqQLpzEOeuLDhi6LLrtVEl5SRi',
+                    '1K18qqwgc8HlQTFxwUqldBCB6UGrwTLHj',
+                    '13p9z0y0OrtrFrx725GBjSTio_qnQW6qP',
+                    '1nLpxMPB1F3RMTaimeGDdZsvFQjKO_j2M',
+                    '1snCqynrLbrtcfOu1XNsHrrM2h6Sbkniv',
+                    '1nZrzskaRsyqAgQ4rwq-odnDH88qlQ_Bj',
+                    '1BszEc2pr0AgThekcvmzIIZQ2CEGdsp74'
                 ]
             }
         ];
@@ -1288,12 +1309,14 @@
             film,
             title: `${film} · Still ${String(index + 1).padStart(2, '0')}`
         })));
-        const randomizedStills = [...stillImages];
-        for (let index = randomizedStills.length - 1; index > 0; index--) {
-            const randomIndex = Math.floor(Math.random() * (index + 1));
-            [randomizedStills[index], randomizedStills[randomIndex]] = [randomizedStills[randomIndex], randomizedStills[index]];
-        }
-        randomizedStills.slice(0, 50).forEach(still => {
+        const coolToWarmOrder = [
+            8, 6, 13, 36, 23, 9, 51, 7, 11, 17, 29, 5,
+            10, 26, 4, 12, 37, 39, 28, 0, 22, 20, 25, 1,
+            15, 16, 38, 32, 43, 27, 48, 2, 40, 30, 33, 46,
+            19, 42, 50, 34, 49, 45, 18, 41, 3, 21, 24, 31,
+            14, 44, 47, 35
+        ];
+        coolToWarmOrder.map(index => stillImages[index]).forEach(still => {
             const card = stillCardTemplate.content.firstElementChild.cloneNode(true);
             const image = card.querySelector('img');
             image.src = still.src;
@@ -1305,6 +1328,7 @@
             card.dataset.role = 'Film still';
             card.querySelector('.still-caption').textContent = still.title;
             stillGallery.append(card);
+            observeScrollReveal(card);
         });
 
         document.querySelectorAll('.still-card').forEach(card => {
